@@ -24,15 +24,36 @@ main{max-width:none;display:block}
 .stage,.stage *{cursor:none!important}
 #crosshair{position:absolute;left:50%;top:47%;width:26px;height:26px;transform:translate(-50%,-50%);pointer-events:none;z-index:10;border:1.5px solid #e5f3f4b8;border-radius:50%;box-shadow:0 0 4px #0008}
 #crosshair::after{content:"";position:absolute;left:50%;top:50%;width:3px;height:3px;border-radius:50%;background:#e5f3f4;transform:translate(-50%,-50%)}
+
+#touchUI{position:fixed;inset:0;z-index:25;pointer-events:none;display:none}
+body.touch #touchUI{display:block}
+.tbtn{position:absolute;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;display:flex;align-items:center;justify-content:center;border-radius:50%;background:#122633b8;border:1.5px solid #83e6cb88;color:#e5f3f4;font-weight:700}
+.tbtn:active{background:#83e6cb55}
+#joy{width:132px;height:132px;left:26px;bottom:30px}
+#joyKnob{width:56px;height:56px;border-radius:50%;background:#83e6cb66;border:1.5px solid #83e6cb;pointer-events:none}
+#btnJump{width:86px;height:86px;right:30px;bottom:34px;font-size:1rem}
+#btnDash{width:72px;height:72px;right:132px;bottom:96px;font-size:.9rem}
+#btnMenu{width:52px;height:52px;right:18px;top:16px;border-radius:14px;font-size:.8rem}
+#btnEdit{position:absolute;top:16px;left:50%;transform:translateX(-50%);pointer-events:auto;touch-action:none;display:none}
+body.uiEdit #btnEdit{display:block}
+body.uiEdit .tbtn{outline:2px dashed #ffda80;outline-offset:3px}
+#rotateHint{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:#060d14e8;color:#e5f3f4;font-size:1.15rem;text-align:center;padding:24px}
+@media(orientation:portrait){body.touch #rotateHint{display:flex}}
 </style></head><body>
 
 <main><div><section class="stage" aria-label="プレイ領域"><canvas id="scene" tabindex="0" aria-label="三人称の実験コース"></canvas><div id="crosshair" aria-hidden="true"></div><div class="hud off">水平速度<strong id="speed">0.0</strong>m/s · <span id="contact">接地</span></div><p class="legend off"><span>WASD 移動 · Space ジャンプ · Shift+WASD／WASD2度押し スラスターダッシュ</span><span id="mode">画面をクリックして視点操作</span></p></section><section class="graph off" id="graphBox" aria-label="水平速度の推移"><p>水平速度（m/s） · 黄線は着地</p><canvas id="chart" aria-label="直近8秒の水平速度"></canvas></section></div>
-<details id="panel" open><summary>数値設定</summary><div id="presets"></div><small>標準の数値からいじって実験する</small><label class="field"><span>カメラ感度</span><output id="camSensValue">1.0 倍</output><input type="range" id="camSens" min="0.2" max="3" step="0.1" value="1"></label><label class="toggle"><input type="checkbox" id="limit">最高速度上限を使う</label><div id="rows"></div><form id="saveForm"><label for="name">カスタム設定名</label><input id="name" type="text" maxlength="40" autocomplete="off"><button id="save" type="submit">保存</button><select id="saved" aria-label="保存した設定"></select><p id="message" role="status"></p></form></details></main><div id="escMenu" role="dialog" aria-label="表示切替メニュー"><div class="box"><h2>表示切替</h2>
+<details id="panel" open><summary>数値設定</summary><div id="presets"></div><small>標準の数値からいじって実験する</small><label class="field"><span>カメラ感度</span><output id="camSensValue">1.0 倍</output><input type="range" id="camSens" min="0.2" max="3" step="0.1" value="1"></label><label class="toggle"><input type="checkbox" id="limit">最高速度上限を使う</label><div id="rows"></div><form id="saveForm"><label for="name">カスタム設定名</label><input id="name" type="text" maxlength="40" autocomplete="off"><button id="save" type="submit">保存</button><select id="saved" aria-label="保存した設定"></select><p id="message" role="status"></p></form></details></main><div id="touchUI">
+<div class="tbtn" id="joy"><div id="joyKnob"></div></div>
+<button class="tbtn" id="btnDash" type="button">ダッシュ</button>
+<button class="tbtn" id="btnJump" type="button">ジャンプ</button>
+<button class="tbtn" id="btnMenu" type="button">メニュー</button>
+<button id="btnEdit" type="button">配置完了</button>
+</div><div id="rotateHint">横画面にしてね</div><div id="escMenu" role="dialog" aria-label="表示切替メニュー"><div class="box"><h2>表示切替</h2>
 <label>下の速度パラメータ<input type="checkbox" id="tgGraph"></label>
 <label>速度表示（左上）<input type="checkbox" id="tgHud"></label>
 <label>操作案内（下）<input type="checkbox" id="tgLegend"></label>
 <label>数値設定ドロワー<input type="checkbox" id="tgPanel"></label>
-<button id="escClose" type="button">操作に戻る</button><button id="escExit" type="button">終了</button></div></div>
+<button id="escLayout" type="button">ボタン配置を変更</button><button id="escLayoutReset" type="button">ボタン配置を初期に戻す</button><button id="escClose" type="button">操作に戻る</button><button id="escExit" type="button">終了</button></div></div>
 <script>
 const dt=1/120, R=.35, H=1.8;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -439,6 +460,7 @@ document.addEventListener('pointerlockchange',()=>{
   suppressEscMenu=false;
 });
 canvas.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='touch'){running=true;edit=false;return}
   if(e.button!==0)return;
   running=true;
   canvas.focus();edit=false;
@@ -460,14 +482,79 @@ document.addEventListener('mousemove',e=>{if(document.pointerLockElement===canva
 let hover=null;
 canvas.addEventListener('pointermove',e=>{
   if(document.pointerLockElement===canvas)return;
+  if(e.pointerType==='touch'){
+    if(camTouch && camTouch.id===e.pointerId){look((e.clientX-camTouch.x)*2.2,(e.clientY-camTouch.y)*2.2);camTouch.x=e.clientX;camTouch.y=e.clientY}
+    return;
+  }
   if(hover)look(e.clientX-hover[0],e.clientY-hover[1]);
   hover=[e.clientX,e.clientY];
 });
+canvas.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='touch'&&e.clientX>innerWidth*.38)camTouch={id:e.pointerId,x:e.clientX,y:e.clientY};
+});
+const endCam=e=>{if(camTouch&&camTouch.id===e.pointerId)camTouch=null};
+canvas.addEventListener('pointerup',endCam);canvas.addEventListener('pointercancel',endCam);
 canvas.addEventListener('pointerleave',e=>{hover=[e.clientX,e.clientY]});
 canvas.addEventListener('lostpointercapture',()=>{drag=null});
 canvas.addEventListener('pointerup',()=>{drag=null});
+
+let joyVec=[0,0],camTouch=null;
+const isTouch=matchMedia('(pointer:coarse)').matches||'ontouchstart' in window;
+if(isTouch){document.body.classList.add('touch');running=true}
+const joy=byId('joy'),knob=byId('joyKnob');let joyId=null;
+function joyMove(e){
+  const r=joy.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
+  let dx=(e.clientX-cx)/(r.width/2),dy=(e.clientY-cy)/(r.height/2);
+  const m=Math.hypot(dx,dy);if(m>1){dx/=m;dy/=m}
+  if(Math.hypot(dx,dy)<.14){dx=0;dy=0}
+  joyVec=[dx,dy];knob.style.transform=`translate(${dx*36}px,${dy*36}px)`;
+}
+joy.addEventListener('pointerdown',e=>{if(document.body.classList.contains('uiEdit'))return;joyId=e.pointerId;joy.setPointerCapture(e.pointerId);joyMove(e);e.preventDefault()});
+joy.addEventListener('pointermove',e=>{if(e.pointerId===joyId)joyMove(e)});
+const joyEnd=e=>{if(e.pointerId===joyId){joyId=null;joyVec=[0,0];knob.style.transform=''}};
+joy.addEventListener('pointerup',joyEnd);joy.addEventListener('pointercancel',joyEnd);
+byId('btnJump').addEventListener('pointerdown',e=>{if(document.body.classList.contains('uiEdit'))return;e.preventDefault();running=true;p.q=.12;keys.add('Space')});
+const jumpEnd=()=>keys.delete('Space');
+byId('btnJump').addEventListener('pointerup',jumpEnd);byId('btnJump').addEventListener('pointercancel',jumpEnd);
+byId('btnDash').addEventListener('pointerdown',e=>{
+  if(document.body.classList.contains('uiEdit'))return;e.preventDefault();running=true;
+  const x=joyVec[0],z=-joyVec[1];
+  if(Math.hypot(x,z)>.2)dash(x*Math.cos(yaw)+z*Math.sin(yaw),z*Math.cos(yaw)-x*Math.sin(yaw));
+  else dash(Math.sin(yaw),Math.cos(yaw));
+});
+byId('btnMenu').addEventListener('click',()=>{if(!document.body.classList.contains('uiEdit'))byId('escMenu').classList.add('open')});
+const uiPosKey='inertia-jump-ui-pos-v1';
+function saveUiPos(){
+  const pos={};
+  document.querySelectorAll('#touchUI .tbtn').forEach(el=>{pos[el.id]=[el.style.left,el.style.top]});
+  try{localStorage.setItem(uiPosKey,JSON.stringify(pos))}catch{}
+}
+function loadUiPos(){
+  try{const pos=JSON.parse(localStorage.getItem(uiPosKey)||'{}');
+    document.querySelectorAll('#touchUI .tbtn').forEach(el=>{
+      if(pos[el.id]&&pos[el.id][0]){el.style.left=pos[el.id][0];el.style.top=pos[el.id][1];el.style.right='auto';el.style.bottom='auto'}
+    });}catch{}
+}
+loadUiPos();
+byId('escLayout').addEventListener('click',()=>{byId('escMenu').classList.remove('open');document.body.classList.add('uiEdit')});
+byId('btnEdit').addEventListener('click',()=>{document.body.classList.remove('uiEdit');saveUiPos()});
+byId('escLayoutReset').addEventListener('click',()=>{
+  try{localStorage.removeItem(uiPosKey)}catch{}
+  document.querySelectorAll('#touchUI .tbtn').forEach(el=>{el.style.left='';el.style.top='';el.style.right='';el.style.bottom=''});
+});
+document.querySelectorAll('#touchUI .tbtn').forEach(el=>{
+  el.addEventListener('pointerdown',e=>{
+    if(!document.body.classList.contains('uiEdit'))return;
+    e.preventDefault();e.stopPropagation();
+    const r=el.getBoundingClientRect(),ox=e.clientX-r.left,oy=e.clientY-r.top;
+    el.setPointerCapture(e.pointerId);
+    const mv=ev=>{el.style.left=clamp(ev.clientX-ox,0,innerWidth-r.width)+'px';el.style.top=clamp(ev.clientY-oy,0,innerHeight-r.height)+'px';el.style.right='auto';el.style.bottom='auto'};
+    const up=()=>{el.removeEventListener('pointermove',mv);el.removeEventListener('pointerup',up);saveUiPos()};
+    el.addEventListener('pointermove',mv);el.addEventListener('pointerup',up);
+  });
+});
 status();
-byId('escClose').addEventListener('click',()=>{byId('escMenu').classList.remove('open');canvas.focus();lockPointer()});
+byId('escClose').addEventListener('click',()=>{byId('escMenu').classList.remove('open');if(isTouch){running=true;return}canvas.focus();lockPointer()});
 byId('escExit').addEventListener('click',()=>{
   running=false;byId('escMenu').classList.remove('open');
   suppressEscMenu=true;
@@ -486,7 +573,7 @@ function loop(now){
   carry+=Math.min(.1,Math.max(0,(now-last)/1000));last=now;
   while(carry>=dt){
     carry-=dt;time+=dt;ticks++;dashCd=Math.max(0,dashCd-dt);dashFlash=Math.max(0,dashFlash-dt);
-    const x=Number(keys.has('KeyD'))-Number(keys.has('KeyA')), z=Number(keys.has('KeyW'))-Number(keys.has('KeyS')), n=Math.hypot(x,z)||1;
+    let x=Number(keys.has('KeyD'))-Number(keys.has('KeyA'))+joyVec[0], z=Number(keys.has('KeyW'))-Number(keys.has('KeyS'))-joyVec[1]; const mag=Math.hypot(x,z); if(mag>1){x/=mag;z/=mag} const n=1;
     const dx=(x*Math.cos(yaw)+z*Math.sin(yaw))/n,dz=(z*Math.cos(yaw)-x*Math.sin(yaw))/n;
     const event=step(p,settings,dx,dz,move,Math.sin(yaw),Math.cos(yaw),keys.has('Space'));
     if(event){
