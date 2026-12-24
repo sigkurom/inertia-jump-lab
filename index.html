@@ -455,7 +455,7 @@ window.addEventListener('keydown',e=>{
   }
 });
 window.addEventListener('keyup',e=>keys.delete(e.code));
-window.addEventListener('blur',clear);
+window.addEventListener('blur',()=>{clear();hover=null;camTouch=null});
 document.addEventListener('visibilitychange',()=>{clear();carry=0;last=performance.now()});
 function status(){mode.textContent=document.pointerLockElement===canvas?'カメラ操作中 · ESCで表示切替メニュー':'画面をクリックしてカメラ操作'}
 function fallback(){status()}
@@ -513,7 +513,7 @@ canvas.addEventListener('pointerdown',e=>{
 });
 const endCam=e=>{if(camTouch&&camTouch.id===e.pointerId)camTouch=null};
 canvas.addEventListener('pointerup',endCam);canvas.addEventListener('pointercancel',endCam);
-canvas.addEventListener('pointerleave',e=>{hover=[e.clientX,e.clientY]});
+canvas.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')hover=[e.clientX,e.clientY];else hover=null});
 canvas.addEventListener('lostpointercapture',()=>{drag=null});
 canvas.addEventListener('pointerup',()=>{drag=null});
 
@@ -607,7 +607,7 @@ function loop(now){
   }
   byId('speed').textContent=speed(p).toFixed(1);
   byId('contact').textContent=p.g?'接地':'空中';
-  if(running && hover && document.pointerLockElement!==canvas){
+  if(running && hover && document.pointerLockElement!==canvas && document.hasFocus() && !byId('escMenu').classList.contains('open') && !byId('panel').classList.contains('open')){
     const ex=hover[0]<24?-14:hover[0]>innerWidth-24?14:0;
     const ey=hover[1]<24?-8:hover[1]>innerHeight-24?8:0;
     if(ex||ey)look(ex,ey);
