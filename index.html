@@ -104,14 +104,24 @@ function step(p,s,dx,dz,course,fx=0,fz=1,held=false){
   const v=speed(p);
   if(s.limit && v>s.max){p.vx*=s.max/v;p.vz*=s.max/v}
   if(p.dashT>0){
-    p.dashT-=dt;p.vx=p.dashX*p.dashV;p.vz=p.dashZ*p.dashV;p.vy=0;if(p.dashAir)p.g=false;
+    p.dashT-=dt;p.dashAge=(p.dashAge||0)+dt;
+    const dv=p.dashV*(0.58+0.42*Math.exp(-p.dashAge*14));
+    p.vx=p.dashX*dv;p.vz=p.dashZ*dv;p.vy=0;if(p.dashAir)p.g=false;
+    if(p.dashT<=0)p.dashTail=.8;
+  } else if(p.dashTail>0){
+    p.dashTail-=dt;
+    const sp=speed(p);
+    if(sp>s.run && sp>0){
+      const target=s.run+(sp-s.run)*Math.exp(-0.55*dt);
+      p.vx*=target/sp;p.vz*=target/sp;
+    }
   }
   if(!p.g && !(p.dashT>0)) p.vy-=s.gravity*(p.vy<0?s.fall*mass:Math.sqrt(mass))*dt;
   const landed=course(p);
   let contact=null;
   if(landed){
     const before=[p.vx,p.vz];
-    const keepRate=(p.dashWindow>0 || speed(p)>=16)?100:s.keep;
+    const keepRate=(p.dashWindow>0 || p.dashTail>0 || speed(p)>=16)?100:s.keep;
     p.vx*=keepRate/100;p.vz*=keepRate/100;
     p.g=true;p.vy=0;p.land=.12;
     const after=[p.vx,p.vz];
@@ -412,9 +422,9 @@ function dash(dx,dz){
   if(dashCd>0 || edit)return;
   const n=Math.hypot(dx,dz)||1;
   p.dashX=dx/n;p.dashZ=dz/n;
-  p.dashV=Math.max(speed(p),settings.thrust/settings.mass*1.8);
-  p.dashT=.35;p.dashWindow=.53;p.vy=0;p.dashAir=!p.g;if(p.g)p.land=Math.max(p.land||0,.3);
-  dashCd=.8;dashFlash=.35;
+  p.dashV=Math.max(speed(p),settings.thrust/settings.mass*2.3);p.dashAge=0;p.dashTail=0;
+  p.dashT=.22;p.dashWindow=.4;p.vy=0;p.dashAir=!p.g;if(p.g)p.land=Math.max(p.land||0,.3);
+  dashCd=.8;dashFlash=.22;
 }
 function reset(){
   p={x:0,y:0,z:-14,vx:0,vz:0,vy:0,g:true,q:0};
