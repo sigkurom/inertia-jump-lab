@@ -72,7 +72,16 @@ function step(p,s,dx,dz,course,fx=0,fz=1,held=false){
     const f=Math.exp(-s.friction/mass*dt);
     p.vx*=f;p.vz*=f;
     if(dx||dz){
-      const par=p.vx*dx+p.vz*dz, damp=Math.exp(-40*dt);
+      const sp=Math.hypot(p.vx,p.vz);
+      if(sp>.1){
+        const cross=p.vx*dz-p.vz*dx, dot=(p.vx*dx+p.vz*dz)/sp;
+        const ang=Math.atan2(cross,dot*sp), turn=clamp(ang,-2.6*dt,2.6*dt);
+        const c=Math.cos(turn),sn=Math.sin(turn);
+        const nvx=p.vx*c+p.vz*sn, nvz=-p.vx*sn+p.vz*c;
+        const bleed=Math.exp(-Math.abs(ang)*1.1*dt);
+        p.vx=nvx*bleed;p.vz=nvz*bleed;
+      }
+      const par=p.vx*dx+p.vz*dz, damp=Math.exp(-14*dt);
       p.vx=dx*par+(p.vx-dx*par)*damp;
       p.vz=dz*par+(p.vz-dz*par)*damp;
     }
@@ -482,11 +491,6 @@ byId('camSens').addEventListener('input',e=>{camSens=e.target.valueAsNumber;byId
 function look(dx,dy){
   const delta=dx*.003*camSens;
   yaw=(yaw+delta)%(2*Math.PI);pitch=clamp(pitch+dy*.003*camSens,.10,1.10);
-  if(p && p.g && !(p.land>0) && !(p.dashT>0)){
-    const c=Math.cos(delta),sn=Math.sin(delta);
-    const vx=p.vx*c+p.vz*sn, vz=-p.vx*sn+p.vz*c;
-    p.vx=vx;p.vz=vz;
-  }
   if(p && !p.g && (p.dashWindow>0 || speed(p)>=16)){
     const bend=delta*.85,c=Math.cos(bend),sn=Math.sin(bend);
     const vx=p.vx*c+p.vz*sn, vz=-p.vx*sn+p.vz*c;
